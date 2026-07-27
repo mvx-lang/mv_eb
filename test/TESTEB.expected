@@ -1,0 +1,12 @@
+A typed  :    IF X THEN  C=13
+A split  :    IF X THEN/   Y = 1  L=2 C=9
+B delchar: ABC/EF  L=2 C=1
+B join   : ABCEF  L=1 C=4
+C del    : BC/DEF  C=1
+C deljoin: BCDEF  L=1
+D down   : L=2 C=3
+D rightnb: L=2 C=3
+D leftwrp: L=1 C=6
+E tab    : '   x'  C=4
+E save   : ACT=1
+E quit   : ACT=2

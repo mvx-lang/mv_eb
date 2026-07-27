@@ -1,0 +1,10 @@
+# build artifacts
+*.o
+*.dylib
+*.so
+CATALOG/
+LIB/
+# staging / scratch
+/tmp/
+*.out
+/build/
