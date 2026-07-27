@@ -71,11 +71,13 @@ QUIT:
    CALL EBTERM("COLOR", "OFF", "", "")
    CALL EBTERM("EOL", "", "", "")
    CALL EBTERM("KEY", ANS, "", "")
+   ANS = OCONV(ANS, "MCU")                ;* commands are case-insensitive:
+                                          ;* MV devs typically work in CAPS LOCK
    BEGIN CASE
-   CASE ANS = "s" OR ANS = "S"
+   CASE ANS = "S"
       GOSUB SAVE
       DONE = 1
-   CASE ANS = "d" OR ANS = "D"
+   CASE ANS = "D"
       DONE = 1
    CASE 1
       MSG = "^S save   ^Q quit"
