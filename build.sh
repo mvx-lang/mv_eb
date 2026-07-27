@@ -1,5 +1,5 @@
 #!/bin/sh
-# ev_eb — build the MVX account: compile + catalog EB and its subroutines.
+# mv_eb — build the MVX account: compile + catalog EB and its subroutines.
 # Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only.
 #
 #   MVX_HOME=/path/to/mvx-lang ./build.sh
@@ -20,4 +20,4 @@ export MVX_DRIVERS="$MVX_HOME/build/lib"
 for it in EBAPPLY EBTERM EB; do
   MVXPRIV=developer "$MVX" -a "$HERE" -c "CATALOG BP $it"
 done
-echo "ev_eb built.  run:  '$MVX' -a '$HERE' -c 'EB <file> <record>'"
+echo "mv_eb built.  run:  '$MVX' -a '$HERE' -c 'EB <file> <record>'"

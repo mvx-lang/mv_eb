@@ -1,4 +1,4 @@
-* ev_eb — a portable full-screen BASIC editor for MultiValue systems.
+* mv_eb — a portable full-screen BASIC editor for MultiValue systems.
 * Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only (see LICENSE).
 *
 * EBTERM — the MVX terminal shim.  This is the ONE file that is platform

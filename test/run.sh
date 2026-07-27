@@ -1,5 +1,5 @@
 #!/bin/sh
-# ev_eb — run the edit-engine tests.
+# mv_eb — run the edit-engine tests.
 # Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only.
 #
 # The engine (EBAPPLY) has no terminal I/O, so it is tested off a tty: the

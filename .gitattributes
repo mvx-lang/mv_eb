@@ -1,0 +1,5 @@
+# BASIC source held as records without a file extension (BP items) plus the
+# .b test/port files, which Linguist otherwise misattributes.
+*.b linguist-language=BASIC
+BP/* linguist-language=BASIC
+ports/*/* linguist-language=BASIC

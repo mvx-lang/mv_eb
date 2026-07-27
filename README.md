@@ -1,4 +1,4 @@
-# ev_eb — Edit Basic
+# mv_eb — Edit Basic
 
 A portable, full-screen terminal editor for **MultiValue** BASIC source,
 written in MultiValue BASIC. `EB filename record` opens a record — each
@@ -31,9 +31,14 @@ VOC/EB              the EB verb record
 VOC.DICT/%FILE%     declares VOC a directory file too
 ports/universe/     a UniVerse/UniData shim (starting stub, plain source)
 build.sh            compile + catalog the records (the account is the repo)
-docs/terminal-shim.md   the EBTERM contract + the shared key vocabulary
 test/               the edit-engine test (TESTEB) + runner
 ```
+
+Documentation lives in the [wiki](https://github.com/mvx-lang/mv_eb/wiki):
+[Building](https://github.com/mvx-lang/mv_eb/wiki/Building) ·
+[Keys](https://github.com/mvx-lang/mv_eb/wiki/Keys) ·
+[Architecture](https://github.com/mvx-lang/mv_eb/wiki/Architecture) ·
+[Terminal shim](https://github.com/mvx-lang/mv_eb/wiki/terminal-shim).
 
 `VOC` and `BP` are both **directory files**, so every record is a plain
 newline-per-line text file — legible on GitHub, portable to any MV system, and
@@ -43,8 +48,8 @@ compiled `CATALOG/` and `LIB/` are derived (git-ignored) and rebuilt by
 
 The split — a portable **engine** (`EBAPPLY`), a portable **driver** (`EB`),
 and a thin **shim** (`EBTERM`) — keeps the terminal quirks of each MV platform
-in one small, well-specified place. See
-[docs/terminal-shim.md](docs/terminal-shim.md).
+in one small, well-specified place. See the
+[Terminal shim](https://github.com/mvx-lang/mv_eb/wiki/terminal-shim) page.
 
 ## Build and run on MVX
 

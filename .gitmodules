@@ -1,4 +1,4 @@
 [submodule "docs"]
 	path = docs
-	url = https://github.com/mvx-lang/ev_eb.wiki.git
+	url = https://github.com/mvx-lang/mv_eb.wiki.git
 	branch = master
