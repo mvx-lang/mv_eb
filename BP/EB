@@ -37,14 +37,14 @@
    CALL EBTERM("INIT", "", "", "")
    DONE = 0
    LOOP
-      GOSUB 300
+      GOSUB DRAW
       CALL EBTERM("KEY", K, "", "")
       CALL EBAPPLY(BUF, ST, K, ACTION)
       BEGIN CASE
       CASE ACTION = 1
-         GOSUB 100
+         GOSUB SAVE
       CASE ACTION = 2
-         GOSUB 200
+         GOSUB QUIT
       END CASE
    UNTIL DONE DO
    REPEAT
@@ -52,17 +52,19 @@
    STOP
 
 * ---- save ---------------------------------------------------------------
-100 WRITE BUF ON F, ID
+SAVE:
+   WRITE BUF ON F, ID
    ST<5> = 0
    MSG = "saved ":ID
    RETURN
 
 * ---- quit (guard unsaved edits) -----------------------------------------
-200 IF ST<5> = 0 THEN
+QUIT:
+   IF ST<5> = 0 THEN
       DONE = 1
       RETURN
    END
-   GOSUB 300
+   GOSUB DRAW
    CALL EBTERM("AT", 0, H - 1, "")
    CALL EBTERM("COLOR", "BLACK", "YELLOW", "")
    CALL EBTERM("PUT", " modified — (s)ave  (d)iscard  (c)ancel ", "", "")
@@ -71,7 +73,7 @@
    CALL EBTERM("KEY", ANS, "", "")
    BEGIN CASE
    CASE ANS = "s" OR ANS = "S"
-      GOSUB 100
+      GOSUB SAVE
       DONE = 1
    CASE ANS = "d" OR ANS = "D"
       DONE = 1
@@ -81,7 +83,8 @@
    RETURN
 
 * ---- draw the screen ----------------------------------------------------
-300 CALL EBTERM("SIZE", W, H, "")
+DRAW:
+   CALL EBTERM("SIZE", W, H, "")
    IF W < 1 THEN W = 80
    IF H < 2 THEN H = 24
    ROWS = H - 1
