@@ -1,10 +1,12 @@
-# build artifacts
+# Derived runtime artifacts — the repo IS an MVX account in its git-legible
+# form (VOC/, BP/, *.DICT/%FILE%, .mvx); build.sh rebuilds these from it.
+mvxdata.lmdb/
+CATALOG/
+LIB/
+LIB.DICT/
+BP.O/
+BP.O.DICT/
+*.dSYM/
 *.o
 *.dylib
 *.so
-CATALOG/
-LIB/
-# staging / scratch
-/tmp/
-*.out
-/build/

@@ -16,15 +16,30 @@ Almost all of EB is portable BASIC. The only platform-specific code is the
 **terminal shim** — one subroutine, `EBTERM`, that reads keys and drives the
 screen. Port that one file and the editor comes with it.
 
+The repository **is itself an MVX account**, in the git-legible form the
+MVX record-git tools use (a "pure mvx-git" repo) — so `mvx-git` manages the
+program records directly and there is no separate export step:
+
 ```
-src/EB.b            the editor: parse args, load the record, draw, dispatch keys
-src/EBAPPLY.b       the edit engine: applies one key to the buffer + cursor,
+.mvx                account descriptor
+BP/EB               the editor: parse args, load the record, draw, dispatch keys
+BP/EBAPPLY          the edit engine: applies one key to the buffer + cursor,
                     with no terminal I/O — so it is unit-testable off a tty
-platform/mvx/       the MVX terminal shim + package (PKG, VOC/EB, install.sh)
-platform/universe/  a UniVerse/UniData shim (starting stub)
+BP/EBTERM           the MVX terminal shim (the only platform-specific program)
+BP.DICT/%FILE%      declares BP a directory file (records are the BP/ files)
+VOC/EB              the EB verb record
+VOC.DICT/%FILE%     declares VOC a directory file too
+ports/universe/     a UniVerse/UniData shim (starting stub, plain source)
+build.sh            compile + catalog the records (the account is the repo)
 docs/terminal-shim.md   the EBTERM contract + the shared key vocabulary
 test/               the edit-engine test (TESTEB) + runner
 ```
+
+`VOC` and `BP` are both **directory files**, so every record is a plain
+newline-per-line text file — legible on GitHub, portable to any MV system, and
+the git working tree *is* the live account (nothing to import). Only the
+compiled `CATALOG/` and `LIB/` are derived (git-ignored) and rebuilt by
+`build.sh`.
 
 The split — a portable **engine** (`EBAPPLY`), a portable **driver** (`EB`),
 and a thin **shim** (`EBTERM`) — keeps the terminal quirks of each MV platform
@@ -34,15 +49,16 @@ in one small, well-specified place. See
 ## Build and run on MVX
 
 Needs an [mvx-lang](https://github.com/mvx-lang/mvx) checkout with a built
-toolchain.
+toolchain. The repo is the account, so build it in place:
 
 ```sh
-MVX_HOME=/path/to/mvx-lang platform/mvx/install.sh /path/to/account
-mvx -a /path/to/account -c 'EB BP HELLO'
+MVX_HOME=/path/to/mvx-lang ./build.sh
+mvx -a . -c 'EB BP EB'          # e.g. edit EB's own source
 ```
 
-`install.sh` assembles `src/` + the MVX shim into an MVX package, builds it,
-and links it into the account so `EB` is a verb.
+`build.sh` compiles + catalogs `EB` and its subroutines, so `EB` is a verb in
+the account. Because the records are directory files, there is nothing to
+import first — the checked-out tree is the live account.
 
 ## Test
 

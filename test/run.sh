@@ -20,7 +20,7 @@ command -v "$MVXB" >/dev/null 2>&1 || [ -x "$MVXB" ] || {
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-"$MVXB" -c "$HERE/src/EBAPPLY.b" -o "$TMP/ebapply.o"
+"$MVXB" -c "$HERE/BP/EBAPPLY" -o "$TMP/ebapply.o"
 "$MVXB" "$HERE/test/TESTEB.b" "$TMP/ebapply.o" -o "$TMP/testeb"
 "$TMP/testeb" > "$TMP/out"
 
