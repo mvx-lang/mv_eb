@@ -11,6 +11,8 @@
 *
 * Keys: arrows/Home/End/PgUp/PgDn move, printable inserts, Enter splits (with
 * auto-indent), Backspace/Delete remove, Tab indents, ^S saves, ^Q/ESC quits.
+* Mouse: click to position, drag to select, wheel to scroll.  ^X cut, ^C copy,
+* ^V paste; a selection is shown in reverse video.
    S = SENTENCE()
    FN = FIELD(S, " ", 2)
    ID = FIELD(S, " ", 3)
@@ -32,22 +34,31 @@
    ST<4> = 1                              ;* ROWS text-window height (set below)
    ST<5> = 0                              ;* MODIFIED
    ST<6> = 3                              ;* TABW
-   MSG = "^S save   ^Q quit"
+   ST<7> = 0                              ;* selection anchor line (0 = none)
+   ST<8> = 0                              ;* selection anchor column
+   CLIP = ""                              ;* clipboard
+   MSG = "^S save  ^Q quit  ^X/^C/^V"
 
    CALL EBTERM("INIT", "", "", "")
+   CALL EBTERM("MOUSEON", "", "", "")
    DONE = 0
    LOOP
       GOSUB DRAW
       CALL EBTERM("KEY", K, "", "")
-      CALL EBAPPLY(BUF, ST, K, ACTION)
-      BEGIN CASE
-      CASE ACTION = 1
-         GOSUB SAVE
-      CASE ACTION = 2
-         GOSUB QUIT
-      END CASE
+      IF K = "MOUSE" THEN
+         GOSUB MOUSEEV
+      END ELSE
+         CALL EBAPPLY(BUF, ST, CLIP, K, ACTION)
+         BEGIN CASE
+         CASE ACTION = 1
+            GOSUB SAVE
+         CASE ACTION = 2
+            GOSUB QUIT
+         END CASE
+      END
    UNTIL DONE DO
    REPEAT
+   CALL EBTERM("MOUSEOFF", "", "", "")
    CALL EBTERM("END", "", "", "")
    STOP
 
@@ -84,6 +95,48 @@ QUIT:
    END CASE
    RETURN
 
+* ---- mouse: click to position, drag to select, wheel to scroll ----------
+MOUSEEV:
+   CALL EBTERM("MOUSE", M, "", "")
+   MBTN = FIELD(M, @VM, 3)
+   IF MBTN = "WHEELUP" THEN
+      FOR WI = 1 TO 3
+         WK = "UP"
+         CALL EBAPPLY(BUF, ST, CLIP, WK, ACTION)
+      NEXT WI
+      RETURN
+   END
+   IF MBTN = "WHEELDOWN" THEN
+      FOR WI = 1 TO 3
+         WK = "DOWN"
+         CALL EBAPPLY(BUF, ST, CLIP, WK, ACTION)
+      NEXT WI
+      RETURN
+   END
+   IF MBTN # "LEFT" THEN RETURN
+   MCOL = FIELD(M, @VM, 1)
+   MROW = FIELD(M, @VM, 2)
+   MEVT = FIELD(M, @VM, 4)
+   NL = DCOUNT(BUF, @AM) ; IF NL < 1 THEN NL = 1
+   GW = LEN(NL) + 1
+   SR = MROW - 1                          ;* 0-based screen row
+   IF SR >= ST<4> THEN RETURN             ;* clicked the status line: ignore
+   NCY = ST<3> + SR                       ;* TOP + row -> buffer line
+   IF NCY > NL THEN NCY = NL
+   IF NCY < 1 THEN NCY = 1
+   NCX = MCOL - GW                        ;* strip the gutter -> 1-based col
+   IF NCX < 1 THEN NCX = 1
+   TLL = LEN(BUF<NCY>)
+   IF NCX > TLL + 1 THEN NCX = TLL + 1
+   ST<1> = NCY ; ST<2> = NCX
+   BEGIN CASE
+   CASE MEVT = "DOWN"
+      ST<7> = NCY ; ST<8> = NCX           ;* drop the selection anchor
+   CASE MEVT = "UP"
+      IF ST<7> = NCY AND ST<8> = NCX THEN ST<7> = 0   ;* a click, not a drag
+   END CASE
+   RETURN
+
 * ---- draw the screen ----------------------------------------------------
 DRAW:
    CALL EBTERM("SIZE", W, H, "")
@@ -94,6 +147,18 @@ DRAW:
    CY = ST<1> ; CX = ST<2> ; TOP = ST<3>
    NL = DCOUNT(BUF, @AM) ; IF NL < 1 THEN NL = 1
    GW = LEN(NL) + 1                       ;* line-number gutter width
+   * selection region (RY1,RX1)..(RY2,RX2) from the anchor and the cursor
+   SEL = 0
+   RY1 = 0 ; RX1 = 0 ; RY2 = 0 ; RX2 = 0   ;* MV AND does not short-circuit
+   AY = ST<7> ; AX = ST<8>
+   IF AY >= 1 THEN
+      IF AY < CY OR (AY = CY AND AX <= CX) THEN
+         RY1 = AY ; RX1 = AX ; RY2 = CY ; RX2 = CX
+      END ELSE
+         RY1 = CY ; RX1 = CX ; RY2 = AY ; RX2 = AX
+      END
+      IF NOT(RY1 = RY2 AND RX1 = RX2) THEN SEL = 1
+   END
    FOR R = 0 TO ROWS - 1
       CALL EBTERM("AT", 0, R, "")
       LNO = TOP + R
@@ -101,8 +166,22 @@ DRAW:
          CALL EBTERM("COLOR", "BRIGHT BLACK", "", "")
          CALL EBTERM("PUT", FMT(LNO, GW - 1 : "R"):" ", "", "")
          CALL EBTERM("COLOR", "OFF", "", "")
-         TXT = BUF<LNO>
-         CALL EBTERM("PUT", TXT[1, W - GW], "", "")
+         TXT = BUF<LNO>[1, W - GW]
+         IF SEL AND LNO >= RY1 AND LNO <= RY2 THEN
+            IF LNO = RY1 THEN S1 = RX1 ELSE S1 = 1
+            IF LNO = RY2 THEN S2 = RX2 ELSE S2 = LEN(TXT) + 1
+            IF S1 < 1 THEN S1 = 1
+            IF S1 > LEN(TXT) + 1 THEN S1 = LEN(TXT) + 1
+            IF S2 > LEN(TXT) + 1 THEN S2 = LEN(TXT) + 1
+            IF S2 < S1 THEN S2 = S1
+            CALL EBTERM("PUT", TXT[1, S1 - 1], "", "")
+            CALL EBTERM("REV", "1", "", "")
+            CALL EBTERM("PUT", TXT[S1, S2 - S1], "", "")
+            CALL EBTERM("REV", "0", "", "")
+            CALL EBTERM("PUT", TXT[S2, LEN(TXT) - S2 + 1], "", "")
+         END ELSE
+            CALL EBTERM("PUT", TXT, "", "")
+         END
       END ELSE
          CALL EBTERM("COLOR", "BRIGHT BLACK", "", "")
          CALL EBTERM("PUT", "~", "", "")

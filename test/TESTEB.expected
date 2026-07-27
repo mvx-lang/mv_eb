@@ -10,3 +10,9 @@ D leftwrp: L=1 C=6
 E tab    : '   x'  C=4
 E save   : ACT=1
 E quit   : ACT=2
+F copy   : clip=[Hel]  anchor=0
+F paste  : HelloHel  C=9
+G cut    : ahi  clip=bc/def/g  L=1 C=2
+G pastemv: ahibc/def/g  L=3 C=2
+H replace: keepZdrop  C=6
+H mark   : clip=[one]  anchor=0

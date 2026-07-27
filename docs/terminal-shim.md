@@ -23,6 +23,13 @@ are outputs, as noted. Unused arguments are passed as `""`.
 | `CLS` | — | — | Clear the screen, cursor home |
 | `COLOR` | `P1`=fg `P2`=bg | in | Set colour; `P1="OFF"` (or `""`) resets; empty `bg` = foreground only |
 | `SIZE` | `P1`,`P2` | out | Current terminal width and depth |
+| `REV` | `P1` | in | Reverse video: `"1"` on, `"0"` off (used to show a selection) |
+| `MOUSEON` / `MOUSEOFF` | — | — | Enable / disable mouse click + drag reporting |
+| `MOUSE` | `P1` | out | Read the mouse event that produced a `MOUSE` key: `col : @VM : row : @VM : button : @VM : event` (1-based cells; button `LEFT`/`WHEELUP`/`WHEELDOWN`/…; event `DOWN`/`UP`/`DRAG`) |
+
+A platform with no mouse leaves `MOUSEON`/`MOUSEOFF`/`MOUSE` as no-ops (and
+never delivers a `MOUSE` key); one with no reverse video can make `REV` a
+no-op — the editor stays fully usable, it just won't highlight selections.
 
 ## Shared key vocabulary
 

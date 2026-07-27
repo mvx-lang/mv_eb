@@ -49,5 +49,17 @@
    CASE OP = "SIZE"
       P1 = SYSTEM(2)
       P2 = SYSTEM(3)
+   CASE OP = "MOUSEON"
+      PRINT @(-9):                         ;* report clicks + drag
+   CASE OP = "MOUSEOFF"
+      PRINT @(-10):
+   CASE OP = "MOUSE"
+      P1 = MOUSE()                         ;* col:@VM:row:@VM:button:@VM:event
+   CASE OP = "REV"
+      IF P1 = "1" THEN
+         PRINT @(-13):                     ;* reverse video on (selection)
+      END ELSE
+         PRINT @(-14):                     ;* reverse video off
+      END
    END CASE
    RETURN

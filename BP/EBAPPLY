@@ -1,21 +1,26 @@
 * ev_eb — a portable full-screen BASIC editor for MultiValue systems.
 * Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only (see LICENSE).
 *
-* EBAPPLY — the edit engine.  Applies ONE decoded key to the buffer + cursor
-* state, with no terminal I/O, so the whole editing model is unit-testable off
-* a tty (see test/TESTEB.b).  The full-screen driver (EB) only reads a key,
+* EBAPPLY — the edit engine.  Applies ONE decoded key to the buffer + cursor +
+* selection + clipboard state, with no terminal I/O, so the whole editing model
+* is unit-testable off a tty (see test/TESTEB.b).  The full-screen driver (EB)
+* only reads a key (or a mouse event, which it turns into cursor/anchor moves),
 * calls here, and repaints.
 *
-* CALL EBAPPLY(BUF, ST, KEY, ACTION)
+* CALL EBAPPLY(BUF, ST, CLIP, KEY, ACTION)
 *   BUF    each attribute (@AM) is one text line; edited in place
-*   ST     packed state, @AM: <1>CY line <2>CX col <3>TOP <4>ROWS
-*          <5>MODIFIED <6>TABW <7>MSG  (all 1-based; CX in 1..len+1)
-*   KEY    a decoded key token (see docs/terminal-shim.md vocabulary)
+*   ST     packed state, @AM: <1>CY line <2>CX col <3>TOP <4>ROWS <5>MODIFIED
+*          <6>TABW <7>anchor line (0 = no selection) <8>anchor col
+*   CLIP   the clipboard (its own @AM-per-line string); cut/copy set it, paste
+*          reads it
+*   KEY    a decoded key token (see docs/terminal-shim.md), plus MARK (toggle
+*          the selection anchor) and ^C/^X/^V (copy/cut/paste)
 *   ACTION out: 0 continue, 1 save requested, 2 quit requested
-   SUBROUTINE EBAPPLY(BUF, ST, KEY, ACTION)
+   SUBROUTINE EBAPPLY(BUF, ST, CLIP, KEY, ACTION)
    ACTION = 0
    CY = ST<1> ; CX = ST<2> ; TOP = ST<3> ; ROWS = ST<4>
    TABW = ST<6> ; IF TABW < 1 THEN TABW = 3
+   AY = ST<7> ; AX = ST<8>
    NL = DCOUNT(BUF, @AM) ; IF NL < 1 THEN NL = 1
    IF CY < 1 THEN CY = 1
    IF CY > NL THEN CY = NL
@@ -23,6 +28,17 @@
    LL = LEN(CL)
    IF CX < 1 THEN CX = 1
    IF CX > LL + 1 THEN CX = LL + 1
+
+   * normalised selection region (RY1,RX1) .. (RY2,RX2), if any
+   SEL = 0
+   IF AY >= 1 THEN
+      IF AY < CY OR (AY = CY AND AX <= CX) THEN
+         RY1 = AY ; RX1 = AX ; RY2 = CY ; RX2 = CX
+      END ELSE
+         RY1 = CY ; RX1 = CX ; RY2 = AY ; RX2 = AX
+      END
+      IF NOT(RY1 = RY2 AND RX1 = RX2) THEN SEL = 1
+   END
 
    DIRTY = 0
    BEGIN CASE
@@ -56,7 +72,37 @@
       CY = CY - ROWS ; IF CY < 1 THEN CY = 1
    CASE KEY = "PGDN"
       CY = CY + ROWS ; IF CY > NL THEN CY = NL
+   CASE KEY = "MARK" OR KEY = "^B"
+      IF AY >= 1 THEN
+         ST<7> = 0                          ;* toggle the selection off
+      END ELSE
+         ST<7> = CY ; ST<8> = CX            ;* drop the anchor here
+      END
+   CASE KEY = "^C"
+      IF SEL THEN
+         GOSUB COPYREGION
+         CLIP = SELTXT
+         ST<7> = 0
+      END
+   CASE KEY = "^X"
+      IF SEL THEN
+         GOSUB COPYREGION
+         CLIP = SELTXT
+         GOSUB DELREGION
+         ST<7> = 0
+      END
+   CASE KEY = "^V"
+      IF SEL THEN
+         GOSUB DELREGION
+         ST<7> = 0
+      END
+      GOSUB PASTECLIP
    CASE KEY = "ENTER" OR KEY = "CR"
+      IF SEL THEN
+         GOSUB DELREGION
+         ST<7> = 0
+         CL = BUF<CY> ; LL = LEN(CL)
+      END
       LEFT = CL[1, CX - 1]
       RIGHT = CL[CX, LL]
       IND = ""
@@ -69,32 +115,47 @@
       CX = LEN(IND) + 1
       DIRTY = 1
    CASE KEY = "BS"
-      IF CX > 1 THEN
-         BUF<CY> = CL[1, CX - 2]:CL[CX, LL]
-         CX = CX - 1
-         DIRTY = 1
+      IF SEL THEN
+         GOSUB DELREGION
+         ST<7> = 0
       END ELSE
-         IF CY > 1 THEN
-            PL = BUF<CY - 1>
-            CX = LEN(PL) + 1
-            BUF<CY - 1> = PL:CL
-            BUF = DELETE(BUF, CY, 0, 0)
-            CY = CY - 1
+         IF CX > 1 THEN
+            BUF<CY> = CL[1, CX - 2]:CL[CX, LL]
+            CX = CX - 1
             DIRTY = 1
+         END ELSE
+            IF CY > 1 THEN
+               PL = BUF<CY - 1>
+               CX = LEN(PL) + 1
+               BUF<CY - 1> = PL:CL
+               BUF = DELETE(BUF, CY, 0, 0)
+               CY = CY - 1
+               DIRTY = 1
+            END
          END
       END
    CASE KEY = "DEL"
-      IF CX <= LL THEN
-         BUF<CY> = CL[1, CX - 1]:CL[CX + 1, LL]
-         DIRTY = 1
+      IF SEL THEN
+         GOSUB DELREGION
+         ST<7> = 0
       END ELSE
-         IF CY < NL THEN
-            BUF<CY> = CL:BUF<CY + 1>
-            BUF = DELETE(BUF, CY + 1, 0, 0)
+         IF CX <= LL THEN
+            BUF<CY> = CL[1, CX - 1]:CL[CX + 1, LL]
             DIRTY = 1
+         END ELSE
+            IF CY < NL THEN
+               BUF<CY> = CL:BUF<CY + 1>
+               BUF = DELETE(BUF, CY + 1, 0, 0)
+               DIRTY = 1
+            END
          END
       END
    CASE KEY = "TAB"
+      IF SEL THEN
+         GOSUB DELREGION
+         ST<7> = 0
+         CL = BUF<CY> ; LL = LEN(CL)
+      END
       PAD = STR(" ", TABW)
       BUF<CY> = CL[1, CX - 1]:PAD:CL[CX, LL]
       CX = CX + TABW
@@ -104,12 +165,19 @@
    CASE KEY = "^Q" OR KEY = "ESC"
       ACTION = 2
    CASE 1
-      * printable text: a single glyph (ASCII or a whole UTF-8 char),
-      * never a named special or a "^X" control token
+      * printable text: a single glyph (ASCII) or a whole UTF-8 char (first
+      * byte >= 128), never a named special or a "^X" control token
       IF KEY # "" AND KEY[1, 1] # "^" AND SEQ(KEY[1, 1]) >= 32 THEN
-         BUF<CY> = CL[1, CX - 1]:KEY:CL[CX, LL]
-         CX = CX + 1
-         DIRTY = 1
+         IF LEN(KEY) = 1 OR SEQ(KEY[1, 1]) >= 128 THEN
+            IF SEL THEN
+               GOSUB DELREGION
+               ST<7> = 0
+               CL = BUF<CY> ; LL = LEN(CL)
+            END
+            BUF<CY> = CL[1, CX - 1]:KEY:CL[CX, LL]
+            CX = CX + 1
+            DIRTY = 1
+         END
       END
    END CASE
 
@@ -129,4 +197,52 @@
 
    IF DIRTY THEN ST<5> = 1
    ST<1> = CY ; ST<2> = CX ; ST<3> = TOP
+   RETURN
+
+* ---- selection helpers (region is RY1,RX1 .. RY2,RX2) --------------------
+* copy the region into SELTXT (@AM between lines), leaving BUF untouched
+COPYREGION:
+   IF RY1 = RY2 THEN
+      SELTXT = BUF<RY1>[RX1, RX2 - RX1]
+   END ELSE
+      SELTXT = BUF<RY1>[RX1, LEN(BUF<RY1>) - RX1 + 1]
+      FOR L = RY1 + 1 TO RY2 - 1
+         SELTXT = SELTXT:@AM:BUF<L>
+      NEXT L
+      SELTXT = SELTXT:@AM:BUF<RY2>[1, RX2 - 1]
+   END
+   RETURN
+
+* delete the region; the cursor collapses to its start (RY1,RX1)
+DELREGION:
+   L1 = BUF<RY1>[1, RX1 - 1]
+   L2 = BUF<RY2>[RX2, LEN(BUF<RY2>) - RX2 + 1]
+   BUF<RY1> = L1:L2
+   FOR L = RY2 TO RY1 + 1 STEP -1
+      BUF = DELETE(BUF, L, 0, 0)
+   NEXT L
+   CY = RY1 ; CX = RX1
+   DIRTY = 1
+   RETURN
+
+* insert CLIP at the cursor, splitting the line for a multi-line clip
+PASTECLIP:
+   IF CLIP = "" THEN RETURN
+   NC = DCOUNT(CLIP, @AM) ; IF NC < 1 THEN NC = 1
+   CUR = BUF<CY>
+   PL = CUR[1, CX - 1]
+   PR = CUR[CX, LEN(CUR) - CX + 1]
+   IF NC <= 1 THEN
+      BUF<CY> = PL:CLIP:PR
+      CX = CX + LEN(CLIP)
+   END ELSE
+      BUF<CY> = PL:CLIP<1>
+      FOR I = 2 TO NC - 1
+         BUF = INSERT(BUF, CY + I - 1, 0, 0, CLIP<I>)
+      NEXT I
+      BUF = INSERT(BUF, CY + NC - 1, 0, 0, CLIP<NC>:PR)
+      CY = CY + NC - 1
+      CX = LEN(CLIP<NC>) + 1
+   END
+   DIRTY = 1
    RETURN
