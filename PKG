@@ -1,0 +1,5 @@
+eb
+1.0.0
+EB - portable full-screen terminal BASIC editor + coding-standards tooling
+mvx udt
+?udt_curses@udt

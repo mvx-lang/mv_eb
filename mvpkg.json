@@ -1,0 +1,11 @@
+{
+  "name": "mvx-lang/eb",
+  "version": "1.0.0",
+  "description": "EB - portable full-screen terminal BASIC editor + coding-standards tooling",
+  "license": "GPL-2.0-only",
+  "systems": ["mvx", "udt"],
+  "dependencies": ["?mvx-lang/udt_curses@udt"],
+  "deploy": {
+    "verbs": ["EB", "CHECK", "TIDY"]
+  }
+}
