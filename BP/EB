@@ -159,6 +159,7 @@ DRAW:
       END
       IF NOT(RY1 = RY2 AND RX1 = RX2) THEN SEL = 1
    END
+   HLST = 0                               ;* syntax-highlight /* */ state at TOP
    FOR R = 0 TO ROWS - 1
       CALL EBTERM("AT", 0, R, "")
       LNO = TOP + R
@@ -180,7 +181,7 @@ DRAW:
             CALL EBTERM("REV", "0", "", "")
             CALL EBTERM("PUT", TXT[S2, LEN(TXT) - S2 + 1], "", "")
          END ELSE
-            CALL EBTERM("PUT", TXT, "", "")
+            HTXT = BUF<LNO> ; GOSUB PUTHL      ;* syntax-highlighted line
          END
       END ELSE
          CALL EBTERM("COLOR", "BRIGHT BLACK", "", "")
@@ -205,4 +206,37 @@ DRAW:
    SCOL = GW + CX - 1
    IF SCOL > W - 1 THEN SCOL = W - 1
    CALL EBTERM("AT", SCOL, CY - TOP, "")
+   RETURN
+
+* ---- syntax-highlighted line output --------------------------------------
+* Lex the full line HTXT (EBLEX), then colour each token by type and emit up to
+* the text-window width (the gutter is already drawn).  HLST carries the /* */
+* block-comment state down the visible rows.  Selected lines skip this and use
+* reverse video instead, so highlight and selection never fight over a cell.
+PUTHL:
+   CALL EBLEX(HTXT, HLST, HTOK)
+   NTK = DCOUNT(HTOK<1>, @VM)
+   HCOL = 0
+   HLIM = W - GW
+   FOR HK = 1 TO NTK
+      IF HCOL < HLIM THEN
+         TTX = HTOK<2, HK>
+         HAVAIL = HLIM - HCOL
+         IF LEN(TTX) > HAVAIL THEN TTX = TTX[1, HAVAIL]
+         HTY = HTOK<1, HK>
+         BEGIN CASE
+            CASE HTY = "KEY" ; HCLR = "BRIGHT BLUE"
+            CASE HTY = "STR" ; HCLR = "GREEN"
+            CASE HTY = "NUM" ; HCLR = "MAGENTA"
+            CASE HTY = "CMT" ; HCLR = "BRIGHT BLACK"
+            CASE HTY = "LBL" ; HCLR = "BRIGHT CYAN"
+            CASE HTY = "OP"  ; HCLR = "CYAN"
+            CASE 1           ; HCLR = "OFF"
+         END CASE
+         CALL EBTERM("COLOR", HCLR, "", "")
+         CALL EBTERM("PUT", TTX, "", "")
+         HCOL = HCOL + LEN(TTX)
+      END
+   NEXT HK
+   CALL EBTERM("COLOR", "OFF", "", "")
    RETURN
