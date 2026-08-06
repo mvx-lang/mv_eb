@@ -1,0 +1,76 @@
+* mv_eb — a portable full-screen BASIC editor for MultiValue systems.
+* Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only (see LICENSE).
+*
+* EBSTD — the coding-standard rule engine.  ONE engine, two modes: it inspects
+* a line's token stream (from EBLEX) against a parsed standard (from EBSTDCFG)
+* and either REPORTS violations (CHECK, phpcs-style) or REWRITES the line to the
+* standard (TIDY, phpcbf-style).  Pure portable BASIC, so the same rules run on
+* any MV system.  It relies on EBLEX's lossless stream: unchanged tokens are
+* rejoined verbatim, so a rewrite only touches what a rule changes and is
+* idempotent (running TIDY twice is a no-op).
+*
+* CALL EBSTD(TOKS, CFG, MODE, OUTLINE, VIOL)
+*   TOKS    a line's token stream from EBLEX (edited in place under TIDY)
+*   CFG     the parsed standard from EBSTDCFG (indexed config)
+*   MODE    "CHECK" report only, or "TIDY" rewrite
+*   OUTLINE out: the line text — rewritten under TIDY, the input rejoined under
+*           CHECK
+*   VIOL    out: violations, one per @VM value, three @SM fields each:
+*             <1,v,1> COL   <1,v,2> RULE   <1,v,3> MESSAGE
+   SUBROUTINE EBSTD(TOKS, CFG, MODE, OUTLINE, VIOL)
+   VIOL = ""
+   NV = 0
+   KC = CFG<1>                        ;* keyword.case  UPPER|LOWER|ASIS
+   MAXLEN = CFG<2>                    ;* max.line.length (0 = off)
+   TWS = CFG<3>                       ;* trailing.whitespace  TRIM|KEEP
+   FIXING = 0 ; IF MODE = "TIDY" THEN FIXING = 1
+   N = DCOUNT(TOKS<1>, @VM)
+
+   * ---- rule: keyword.case -------------------------------------------------
+   * classify came from EBLEX; TIDY conforms KEY tokens, CHECK flags them.
+   * Only keywords move — identifiers (variable names) are never recased.
+   IF KC = "UPPER" OR KC = "LOWER" THEN
+      IF KC = "UPPER" THEN CVN = "MCU" ; CASENAME = "uppercase"
+      IF KC = "LOWER" THEN CVN = "MCL" ; CASENAME = "lowercase"
+      FOR K = 1 TO N
+         IF TOKS<1, K> = "KEY" THEN
+            TX = TOKS<2, K>
+            WANT = OCONV(TX, CVN)
+            IF TX # WANT THEN
+               IF FIXING THEN
+                  TOKS<2, K> = WANT
+               END ELSE
+                  NV = NV + 1
+                  VIOL<1, NV> = TOKS<3, K> : @SM : "keyword.case" : @SM : "keyword '" : TX : "' should be " : CASENAME
+               END
+            END
+         END
+      NEXT K
+   END
+
+   * ---- rule: trailing.whitespace (a WS token at the end of the line) ------
+   NEND = N
+   IF N > 0 AND TOKS<1, N> = "WS" AND TWS = "TRIM" THEN
+      IF FIXING THEN
+         NEND = N - 1                 ;* drop it from the rebuild
+      END ELSE
+         NV = NV + 1
+         VIOL<1, NV> = TOKS<3, N> : @SM : "trailing.whitespace" : @SM : "trailing whitespace"
+      END
+   END
+
+   * ---- rebuild the line from the (possibly rewritten) tokens --------------
+   OUTLINE = ""
+   FOR K = 1 TO NEND
+      OUTLINE := TOKS<2, K>
+   NEXT K
+
+   * ---- rule: max.line.length (report only — wrapping BASIC is unsafe) -----
+   IF MAXLEN > 0 THEN
+      LL = LEN(OUTLINE)
+      IF LL > MAXLEN THEN
+         NV = NV + 1
+         VIOL<1, NV> = (MAXLEN + 1) : @SM : "max.line.length" : @SM : "line is " : LL : " chars (limit " : MAXLEN : ")"
+      END
+   END
+   RETURN

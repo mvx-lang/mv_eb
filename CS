@@ -1,0 +1,10 @@
+# mv_eb coding standard — the shipped default.  CHECK and TIDY read this record;
+# copy it into your account and edit to set your team's house style.  It travels
+# with the code in git, so everyone (and CI) checks against the same rules.
+#
+# Each line is  key = value ; '#' starts a comment.  Unknown keys are ignored.
+
+keyword.case        = upper      # upper | lower | asis
+trailing.whitespace = trim       # trim | keep
+max.line.length     = 120        # 0 disables the check
+indent.width        = 3          # spaces per nesting level (used by TIDY)

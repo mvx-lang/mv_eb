@@ -1,0 +1,20 @@
+CFG: case=UPPER maxlen=30 tws=TRIM
+
+IN   : [if x then y = 1   ]
+  viol: col 1 keyword.case -- keyword 'if' should be uppercase
+  viol: col 6 keyword.case -- keyword 'then' should be uppercase
+  viol: col 16 trailing.whitespace -- trailing whitespace
+TIDY : [IF x THEN y = 1]
+
+IN   : [FOR I = 1 TO 10]
+TIDY : [FOR I = 1 TO 10]
+
+IN   : [   gosub save]
+  viol: col 4 keyword.case -- keyword 'gosub' should be uppercase
+TIDY : [   GOSUB save]
+
+IN   : [PRINT 'this line is over the thirty char limit']
+  viol: col 31 max.line.length -- line is 47 chars (limit 30)
+TIDY : [PRINT 'this line is over the thirty char limit']
+
+IDEMPOTENT: once=[LOOP WHILE a DO] twice=[LOOP WHILE a DO] ok

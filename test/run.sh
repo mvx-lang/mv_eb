@@ -22,11 +22,18 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 RC=0
 
-# each case: <label> <subroutine> <driver.b> <expected>
-run_case() {
-  label="$1"; sub="$2"; drv="$3"; exp="$4"
+# compile each subroutine the tests link against, once.
+for sub in EBAPPLY EBLEX EBSTD EBSTDCFG; do
   "$MVXB" -c "$HERE/BP/$sub" -o "$TMP/$sub.o"
-  "$MVXB" "$HERE/test/$drv" "$TMP/$sub.o" -o "$TMP/t"
+done
+
+# run_case <label> <driver.b> <expected> <sub.o...>
+run_case() {
+  label="$1"; drv="$2"; exp="$3"; shift 3
+  objs=""
+  for s in "$@"; do objs="$objs $TMP/$s.o"; done
+  # shellcheck disable=SC2086
+  "$MVXB" "$HERE/test/$drv" $objs -o "$TMP/t"
   "$TMP/t" > "$TMP/out"
   if diff -u "$exp" "$TMP/out"; then
     echo "PASS  $label"
@@ -36,7 +43,8 @@ run_case() {
   fi
 }
 
-run_case "edit engine" EBAPPLY TESTEB.b  "$HERE/test/TESTEB.expected"
-run_case "lexer"       EBLEX   TESTLEX.b "$HERE/test/TESTLEX.expected"
+run_case "edit engine"   TESTEB.b  "$HERE/test/TESTEB.expected"  EBAPPLY
+run_case "lexer"         TESTLEX.b "$HERE/test/TESTLEX.expected" EBLEX
+run_case "standard rules" TESTSTD.b "$HERE/test/TESTSTD.expected" EBLEX EBSTD EBSTDCFG
 
 exit $RC

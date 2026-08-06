@@ -1,0 +1,44 @@
+* mv_eb — a portable full-screen BASIC editor for MultiValue systems.
+* Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only (see LICENSE).
+*
+* EBSTDCFG — parse a legible coding-standard record into the indexed config the
+* rule engine (EBSTD) reads.  The standard travels with the code in git as a
+* plain `key = value` record (the shipped default is the CS file at the account
+* root); '#' starts a comment, blank lines are ignored, unknown keys are
+* skipped so a newer standard degrades gracefully on an older tool.
+*
+* CALL EBSTDCFG(TEXT, CFG)
+*   TEXT  the standard record (@AM = one line), or "" for the built-in defaults
+*   CFG   out, indexed config:
+*           <1> keyword.case         UPPER | LOWER | ASIS
+*           <2> max.line.length      0 = off
+*           <3> trailing.whitespace  TRIM | KEEP
+*           <4> indent.width         spaces per nesting level
+   SUBROUTINE EBSTDCFG(TEXT, CFG)
+   CFG = ""
+   CFG<1> = "UPPER"
+   CFG<2> = 0
+   CFG<3> = "TRIM"
+   CFG<4> = 3
+
+   NL = DCOUNT(TEXT, @AM)
+   FOR I = 1 TO NL
+      LN = TRIM(TEXT<I>)
+      IF LN # "" AND LN[1, 1] # "#" THEN
+         EP = INDEX(LN, "=", 1)
+         IF EP > 0 THEN
+            KEY = OCONV(TRIM(LN[1, EP - 1]), "MCL")
+            VAL = TRIM(LN[EP + 1, LEN(LN)])
+            * strip a trailing '# comment' from the value
+            HASH = INDEX(VAL, "#", 1)
+            IF HASH > 0 THEN VAL = TRIM(VAL[1, HASH - 1])
+            BEGIN CASE
+               CASE KEY = "keyword.case"        ; CFG<1> = OCONV(VAL, "MCU")
+               CASE KEY = "max.line.length"     ; CFG<2> = VAL + 0
+               CASE KEY = "trailing.whitespace" ; CFG<3> = OCONV(VAL, "MCU")
+               CASE KEY = "indent.width"        ; CFG<4> = VAL + 0
+            END CASE
+         END
+      END
+   NEXT I
+   RETURN
