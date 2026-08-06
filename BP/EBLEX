@@ -1,0 +1,175 @@
+* mv_eb — a portable full-screen BASIC editor for MultiValue systems.
+* Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only (see LICENSE).
+*
+* EBLEX — the BASIC source lexer.  Tokenises ONE line of MultiValue BASIC into
+* a legible token stream, in pure portable BASIC (no terminal I/O, no MVX-only
+* intrinsics), so the same lexer powers EB's syntax highlighting and the CHECK
+* linter / TIDY formatter on any MV system.  The stream is LOSSLESS: joining
+* every token's text back together reproduces the line exactly — so TIDY can
+* rewrite spacing/case token by token and round-trip the rest untouched.
+*
+* CALL EBLEX(LINE, STATE, TOKS)
+*   LINE   one source line (no marks)
+*   STATE  in/out cross-line context: 0 normal, 1 continuing a /* */ block
+*          comment opened on an earlier line — so a multi-line comment lexes
+*          correctly when the caller feeds lines in order
+*   TOKS   out token stream, one token per @VM position across three attributes:
+*            TOKS<1,n>  TYPE  one of  CMT STR NUM KEY ID OP LBL WS
+*            TOKS<2,n>  TEXT  the exact source text of the token
+*            TOKS<3,n>  COL   1-based start column of the token in LINE
+   SUBROUTINE EBLEX(LINE, STATE, TOKS)
+   TOKS = ""
+   NT = 0
+   L = LEN(LINE)
+   I = 1
+
+   ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+   DIGIT = "0123456789"
+   IDGO  = ALPHA : DIGIT : "._$%"
+
+   * The reserved words, space-delimited and space-framed so a whole-word test
+   * is INDEX(KW, " ":WORD:" ", 1).  Classification only — TEXT keeps the
+   * original case; TIDY is what enforces a case convention.
+   KW =  " IF THEN ELSE END FOR NEXT STEP LOOP REPEAT WHILE UNTIL DO "
+   KW := "GOTO GO GOSUB RETURN BEGIN CASE STOP ABORT NULL CONTINUE "
+   KW := "SUBROUTINE FUNCTION PROGRAM CALL CHAIN EXECUTE PERFORM RETURNING "
+   KW := "CAPTURING COMMON DIMENSION DIM EQUATE EQU MAT DEFFUN LOCAL "
+   KW := "READ READU READV READT READNEXT MATREAD MATREADU MATPARSE "
+   KW := "WRITE WRITEU WRITEV WRITET MATWRITE MATWRITEU DELETE DELETEU "
+   KW := "OPEN OPENSEQ CLOSE CLEARFILE CLEAR CREATE READBLK WRITEBLK "
+   KW := "PRINT CRT DISPLAY INPUT ENTER PROMPT ECHO LOCATE FIND FINDSTR "
+   KW := "REMOVE INS DEL ON GOSUB TO FROM SETTING THEN LOCKED "
+   KW := "LOCK UNLOCK RELEASE SLEEP NAP RQM PRECISION DATA CONVERT "
+   KW := "SELECT SSELECT READLIST HEADING FOOTING PAGE BREAK "
+   KW := "AND OR NOT EQ NE LT LE GT GE MATCHES MATCH CAT "
+
+   * Continuing a /* */ block comment opened on a previous line?
+   IF STATE = 1 THEN
+      P = INDEX(LINE, "*/", 1)
+      IF P = 0 THEN
+         IF L > 0 THEN
+            TT = "CMT" ; TX = LINE ; TC = 1 ; GOSUB ADDTOK
+         END
+         RETURN                     ;* still inside: STATE stays 1
+      END
+      TT = "CMT" ; TX = LINE[1, P + 1] ; TC = 1 ; GOSUB ADDTOK
+      STATE = 0
+      I = P + 2
+   END
+
+   ATSTART = 1                       ;* at a statement start (line start / after ;)
+
+   LOOP WHILE I <= L DO
+      C = LINE[I, 1]
+      BEGIN CASE
+
+      * ---- whitespace run --------------------------------------------------
+      CASE C = " " OR C = CHAR(9)
+         J = I + 1
+         LOOP WHILE J <= L AND (LINE[J, 1] = " " OR LINE[J, 1] = CHAR(9)) DO
+            J = J + 1
+         REPEAT
+         TT = "WS" ; TX = LINE[I, J - I] ; TC = I ; GOSUB ADDTOK
+         I = J                        ;* whitespace does not change ATSTART
+
+      * ---- comment to end of line: leading * / ! , or // -------------------
+      CASE (C = "*" OR C = "!") AND ATSTART
+         TT = "CMT" ; TX = LINE[I, L - I + 1] ; TC = I ; GOSUB ADDTOK
+         I = L + 1
+      CASE C = "/" AND LINE[I, 2] = "//"
+         TT = "CMT" ; TX = LINE[I, L - I + 1] ; TC = I ; GOSUB ADDTOK
+         I = L + 1
+
+      * ---- block comment /* ... */ (may run past the end of the line) ------
+      CASE C = "/" AND LINE[I, 2] = "/*"
+         P = INDEX(LINE, "*/", I + 2)
+         IF P = 0 THEN
+            TT = "CMT" ; TX = LINE[I, L - I + 1] ; TC = I ; GOSUB ADDTOK
+            STATE = 1
+            I = L + 1
+         END ELSE
+            TT = "CMT" ; TX = LINE[I, P + 2 - I] ; TC = I ; GOSUB ADDTOK
+            I = P + 2
+         END
+
+      * ---- string literal:  " ' or \ delimiters ---------------------------
+      CASE C = '"' OR C = "'" OR C = "\"
+         J = I + 1
+         LOOP WHILE J <= L AND LINE[J, 1] # C DO
+            J = J + 1
+         REPEAT
+         IF J <= L THEN J = J + 1      ;* include the closing delimiter
+         TT = "STR" ; TX = LINE[I, J - I] ; TC = I ; GOSUB ADDTOK
+         I = J
+         ATSTART = 0
+
+      * ---- number, or a leading numeric statement label --------------------
+      CASE INDEX(DIGIT, C, 1) > 0
+         J = I + 1
+         LOOP WHILE J <= L AND INDEX(DIGIT, LINE[J, 1], 1) > 0 DO
+            J = J + 1
+         REPEAT
+         IF LINE[J, 1] = "." AND INDEX(DIGIT, LINE[J + 1, 1], 1) > 0 THEN
+            J = J + 1
+            LOOP WHILE J <= L AND INDEX(DIGIT, LINE[J, 1], 1) > 0 DO
+               J = J + 1
+            REPEAT
+         END
+         TX = LINE[I, J - I]
+         NC = LINE[J, 1]
+         IF ATSTART AND (J > L OR NC = " " OR NC = CHAR(9)) THEN
+            TT = "LBL"                 ;* classic "10 PRINT ..." numeric label
+         END ELSE
+            TT = "NUM"
+         END
+         TC = I ; GOSUB ADDTOK
+         I = J
+         ATSTART = 0
+
+      * ---- identifier / keyword / named label / REM comment ----------------
+      CASE INDEX(ALPHA, C, 1) > 0
+         J = I + 1
+         LOOP WHILE J <= L AND INDEX(IDGO, LINE[J, 1], 1) > 0 DO
+            J = J + 1
+         REPEAT
+         TX = LINE[I, J - I]
+         W = OCONV(TX, "MCU")
+         NC = LINE[J, 1]
+         IF ATSTART AND W = "REM" AND (J > L OR NC = " " OR NC = CHAR(9)) THEN
+            TT = "CMT" ; TX = LINE[I, L - I + 1] ; TC = I ; GOSUB ADDTOK
+            I = L + 1
+         END ELSE
+            IF ATSTART AND NC = ":" THEN
+               TT = "LBL"              ;* named "LABEL:" statement label
+            END ELSE
+               IF INDEX(KW, " " : W : " ", 1) > 0 THEN TT = "KEY" ELSE TT = "ID"
+            END
+            TC = I ; GOSUB ADDTOK
+            I = J
+            ATSTART = 0
+         END
+
+      * ---- operator / punctuation ------------------------------------------
+      CASE 1
+         OP2 = LINE[I, 2]
+         BEGIN CASE
+            CASE OP2 = "<=" ; TX = OP2
+            CASE OP2 = ">=" ; TX = OP2
+            CASE OP2 = "<>" ; TX = OP2
+            CASE OP2 = "#=" ; TX = OP2
+            CASE OP2 = ":=" ; TX = OP2
+            CASE 1          ; TX = C
+         END CASE
+         TT = "OP" ; TC = I ; GOSUB ADDTOK
+         I = I + LEN(TX)
+         IF TX = ";" THEN ATSTART = 1 ELSE ATSTART = 0
+      END CASE
+   REPEAT
+   RETURN
+
+ADDTOK:
+   NT = NT + 1
+   TOKS<1, NT> = TT
+   TOKS<2, NT> = TX
+   TOKS<3, NT> = TC
+   RETURN

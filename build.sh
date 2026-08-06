@@ -17,7 +17,7 @@ MVX="$MVX_HOME/build/bin/mvx"
 export MVX_DRIVERS="$MVX_HOME/build/lib"
 
 # compile + catalog the subroutines, then the verb (developer privilege)
-for it in EBAPPLY EBTERM EB; do
+for it in EBAPPLY EBLEX EBTERM EB; do
   MVXPRIV=developer "$MVX" -a "$HERE" -c "CATALOG BP $it"
 done
 echo "mv_eb built.  run:  '$MVX' -a '$HERE' -c 'EB <file> <record>'"

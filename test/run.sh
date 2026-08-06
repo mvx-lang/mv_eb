@@ -1,10 +1,10 @@
 #!/bin/sh
-# mv_eb — run the edit-engine tests.
+# mv_eb — run the tests.
 # Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only.
 #
-# The engine (EBAPPLY) has no terminal I/O, so it is tested off a tty: the
-# subroutine is linked straight into the test program and driven with key
-# sequences, its output diffed against test/TESTEB.expected.
+# The engine (EBAPPLY) and the lexer (EBLEX) have no terminal I/O, so they are
+# tested off a tty: each subroutine is linked straight into a driver program and
+# exercised, its output diffed against the matching test/*.expected fixture.
 #
 # Needs the mvx compiler.  Point at it with MVX_BASIC, or set MVX_HOME to an
 # mvx-lang checkout, or have `mvx-basic` on PATH.
@@ -20,13 +20,23 @@ command -v "$MVXB" >/dev/null 2>&1 || [ -x "$MVXB" ] || {
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-"$MVXB" -c "$HERE/BP/EBAPPLY" -o "$TMP/ebapply.o"
-"$MVXB" "$HERE/test/TESTEB.b" "$TMP/ebapply.o" -o "$TMP/testeb"
-"$TMP/testeb" > "$TMP/out"
+RC=0
 
-if diff -u "$HERE/test/TESTEB.expected" "$TMP/out"; then
-  echo "PASS  edit engine"
-else
-  echo "FAIL  edit engine (output differs from test/TESTEB.expected)" >&2
-  exit 1
-fi
+# each case: <label> <subroutine> <driver.b> <expected>
+run_case() {
+  label="$1"; sub="$2"; drv="$3"; exp="$4"
+  "$MVXB" -c "$HERE/BP/$sub" -o "$TMP/$sub.o"
+  "$MVXB" "$HERE/test/$drv" "$TMP/$sub.o" -o "$TMP/t"
+  "$TMP/t" > "$TMP/out"
+  if diff -u "$exp" "$TMP/out"; then
+    echo "PASS  $label"
+  else
+    echo "FAIL  $label (output differs from $exp)" >&2
+    RC=1
+  fi
+}
+
+run_case "edit engine" EBAPPLY TESTEB.b  "$HERE/test/TESTEB.expected"
+run_case "lexer"       EBLEX   TESTLEX.b "$HERE/test/TESTLEX.expected"
+
+exit $RC

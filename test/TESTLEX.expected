@@ -1,0 +1,40 @@
+IN :    IF X > 10 THEN Y = 'hi'  ;* note
+TOK: WS[ ] KEY[IF] WS[ ] ID[X] WS[ ] OP[>] WS[ ] NUM[10] WS[ ] KEY[THEN] WS[ ] ID[Y] WS[ ] OP[=] WS[ ] STR['hi'] WS[ ] OP[;] CMT[* note]
+chk: join=ok state=0
+
+IN : * a banner comment
+TOK: CMT[* a banner comment]
+chk: join=ok state=0
+
+IN : REM old-style remark
+TOK: CMT[REM old-style remark]
+chk: join=ok state=0
+
+IN : SAVE:
+TOK: LBL[SAVE] OP[:]
+chk: join=ok state=0
+
+IN : 100 GOSUB SAVE
+TOK: LBL[100] WS[ ] KEY[GOSUB] WS[ ] ID[SAVE]
+chk: join=ok state=0
+
+IN : IF A <= B AND C <> D THEN E = F : G
+TOK: KEY[IF] WS[ ] ID[A] WS[ ] OP[<=] WS[ ] ID[B] WS[ ] KEY[AND] WS[ ] ID[C] WS[ ] OP[<>] WS[ ] ID[D] WS[ ] KEY[THEN] WS[ ] ID[E] WS[ ] OP[=] WS[ ] ID[F] WS[ ] OP[:] WS[ ] ID[G]
+chk: join=ok state=0
+
+IN : REMOVE V FROM L SETTING P
+TOK: KEY[REMOVE] WS[ ] ID[V] WS[ ] KEY[FROM] WS[ ] ID[L] WS[ ] KEY[SETTING] WS[ ] ID[P]
+chk: join=ok state=0
+
+IN : A = 1 /* opens here
+TOK: ID[A] WS[ ] OP[=] WS[ ] NUM[1] WS[ ] CMT[/* opens here]
+chk: join=ok state=1
+
+IN : inside the block
+TOK: CMT[inside the block]
+chk: join=ok state=1
+
+IN : closes */ B = 2
+TOK: CMT[closes */] WS[ ] ID[B] WS[ ] OP[=] WS[ ] NUM[2]
+chk: join=ok state=0
+
