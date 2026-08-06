@@ -11,3 +11,6 @@ BP.O.DICT/
 *.dylib
 *.so
 VOC/LIB
+TSTSRC/
+TSTSRC.DICT/
+TSTSRC.seed

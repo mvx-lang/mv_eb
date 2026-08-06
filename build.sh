@@ -16,8 +16,11 @@ MVX="$MVX_HOME/build/bin/mvx"
 [ -x "$MVX" ] || { echo "mvx not found under $MVX_HOME/build/bin" >&2; exit 1; }
 export MVX_DRIVERS="$MVX_HOME/build/lib"
 
-# compile + catalog the subroutines, then the verb (developer privilege)
-for it in EBAPPLY EBLEX EBSTDCFG EBSTD EBTERM EB; do
+# compile + catalog the subroutines (EB* engines), then the verbs (EB editor,
+# CHECK linter, TIDY formatter) — developer privilege
+for it in EBAPPLY EBLEX EBSTDCFG EBSTD EBTERM EB CHECK TIDY; do
   MVXPRIV=developer "$MVX" -a "$HERE" -c "CATALOG BP $it"
 done
 echo "mv_eb built.  run:  '$MVX' -a '$HERE' -c 'EB <file> <record>'"
+echo "            lint:  '$MVX' -a '$HERE' -c 'CHECK <file> <record>'"
+echo "            fmt :  '$MVX' -a '$HERE' -c 'TIDY  <file> <record>'"

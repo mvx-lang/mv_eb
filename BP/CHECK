@@ -1,0 +1,51 @@
+* mv_eb — a portable full-screen BASIC editor for MultiValue systems.
+* Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only (see LICENSE).
+*
+* CHECK — the coding-standard linter (phpcs-style).  Reads a BASIC program
+* record, runs each line through the lexer (EBLEX) and the rule engine (EBSTD)
+* in report mode, and prints every violation as  record:line:col: rule message.
+* Exits non-zero when any violation is found, so it gates CI (STOP <code>).
+*
+*   CHECK filename record
+*
+* The rule engine and lexer are portable BASIC; only this driver's file I/O is
+* platform BASIC.  The standard is EBSTDCFG's built-in default for now (it
+* matches the shipped CS record); loading an account's own CS is the next step.
+   S = SENTENCE()
+   FN = FIELD(S, " ", 2)
+   ID = FIELD(S, " ", 3)
+   IF FN = "" OR ID = "" THEN
+      PRINT "usage: CHECK filename record"
+      STOP 2
+   END
+   OPEN FN TO F ELSE
+      PRINT "cannot open " : FN
+      STOP 2
+   END
+   READ BUF FROM F, ID ELSE
+      PRINT ID : " not on file " : FN
+      STOP 2
+   END
+
+   CALL EBSTDCFG("", CFG)
+
+   NL = DCOUNT(BUF, @AM)
+   ST = 0
+   TOTAL = 0
+   FOR LNO = 1 TO NL
+      LINE = BUF<LNO>
+      CALL EBLEX(LINE, ST, TOKS)
+      CALL EBSTD(TOKS, CFG, "CHECK", OUT, VIOL)
+      NV = DCOUNT(VIOL, @VM)
+      FOR V = 1 TO NV
+         PRINT ID : ":" : LNO : ":" : VIOL<1, V, 1> : ": " : VIOL<1, V, 2> : " " : VIOL<1, V, 3>
+         TOTAL = TOTAL + 1
+      NEXT V
+   NEXT LNO
+
+   IF TOTAL = 0 THEN
+      PRINT ID : ": clean"
+   END ELSE
+      PRINT ID : ": " : TOTAL : " violation(s)"
+      STOP 1
+   END

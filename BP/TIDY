@@ -1,0 +1,53 @@
+* mv_eb — a portable full-screen BASIC editor for MultiValue systems.
+* Copyright (C) 2026 Gordon Heydon.  GPL-2.0-only (see LICENSE).
+*
+* TIDY — the coding-standard formatter (phpcbf-style).  Reads a BASIC program
+* record, runs each line through the lexer (EBLEX) and the rule engine (EBSTD)
+* in rewrite mode, and writes the reformatted record back.  Idempotent: running
+* it twice changes nothing (EBLEX's lossless stream + EBSTD leave conforming
+* tokens untouched).
+*
+*   TIDY filename record
+*
+* Same split as CHECK: the rules are portable BASIC, only this driver's file I/O
+* is platform BASIC.  Uses EBSTDCFG's built-in default standard for now.
+   S = SENTENCE()
+   FN = FIELD(S, " ", 2)
+   ID = FIELD(S, " ", 3)
+   IF FN = "" OR ID = "" THEN
+      PRINT "usage: TIDY filename record"
+      STOP 2
+   END
+   OPEN FN TO F ELSE
+      PRINT "cannot open " : FN
+      STOP 2
+   END
+   READ BUF FROM F, ID ELSE
+      PRINT ID : " not on file " : FN
+      STOP 2
+   END
+
+   CALL EBSTDCFG("", CFG)
+
+   NL = DCOUNT(BUF, @AM)
+   ST = 0
+   OUTBUF = ""
+   CHANGED = 0
+   FOR LNO = 1 TO NL
+      LINE = BUF<LNO>
+      CALL EBLEX(LINE, ST, TOKS)
+      CALL EBSTD(TOKS, CFG, "TIDY", FIXED, VIOL)
+      IF FIXED # LINE THEN CHANGED = CHANGED + 1
+      IF LNO = 1 THEN
+         OUTBUF = FIXED
+      END ELSE
+         OUTBUF = OUTBUF : @AM : FIXED
+      END
+   NEXT LNO
+
+   IF CHANGED > 0 THEN
+      WRITE OUTBUF ON F, ID
+      PRINT ID : ": reformatted (" : CHANGED : " line(s) changed)"
+   END ELSE
+      PRINT ID : ": already clean"
+   END
