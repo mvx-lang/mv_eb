@@ -30,13 +30,14 @@
    CALL EBSTDCFG("", CFG)
 
    NL = DCOUNT(BUF, @AM)
-   ST = 0
+   ST = 0                                 ;* EBLEX /* */ state
+   RS = 0                                 ;* EBSTD indent-depth state
    OUTBUF = ""
    CHANGED = 0
    FOR LNO = 1 TO NL
       LINE = BUF<LNO>
       CALL EBLEX(LINE, ST, TOKS)
-      CALL EBSTD(TOKS, CFG, "TIDY", FIXED, VIOL)
+      CALL EBSTD(TOKS, CFG, "TIDY", RS, FIXED, VIOL)
       IF FIXED # LINE THEN CHANGED = CHANGED + 1
       IF LNO = 1 THEN
          OUTBUF = FIXED

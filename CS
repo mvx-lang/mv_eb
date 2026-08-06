@@ -7,4 +7,6 @@
 keyword.case        = upper      # upper | lower | asis
 trailing.whitespace = trim       # trim | keep
 max.line.length     = 120        # 0 disables the check
-indent.width        = 3          # spaces per nesting level (used by TIDY)
+indent.width        = 3          # spaces per nesting level
+indentation         = on         # on | off — block-aware leading indent
+operator.spacing    = on         # on | off — collapse runs; one space around = and #

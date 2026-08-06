@@ -30,12 +30,13 @@
    CALL EBSTDCFG("", CFG)
 
    NL = DCOUNT(BUF, @AM)
-   ST = 0
+   ST = 0                                 ;* EBLEX /* */ state
+   RS = 0                                 ;* EBSTD indent-depth state
    TOTAL = 0
    FOR LNO = 1 TO NL
       LINE = BUF<LNO>
       CALL EBLEX(LINE, ST, TOKS)
-      CALL EBSTD(TOKS, CFG, "CHECK", OUT, VIOL)
+      CALL EBSTD(TOKS, CFG, "CHECK", RS, OUT, VIOL)
       NV = DCOUNT(VIOL, @VM)
       FOR V = 1 TO NV
          PRINT ID : ":" : LNO : ":" : VIOL<1, V, 1> : ": " : VIOL<1, V, 2> : " " : VIOL<1, V, 3>

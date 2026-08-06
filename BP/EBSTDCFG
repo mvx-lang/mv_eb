@@ -14,12 +14,16 @@
 *           <2> max.line.length      0 = off
 *           <3> trailing.whitespace  TRIM | KEEP
 *           <4> indent.width         spaces per nesting level
+*           <5> operator.spacing     ON | OFF
+*           <6> indentation          ON | OFF
    SUBROUTINE EBSTDCFG(TEXT, CFG)
    CFG = ""
    CFG<1> = "UPPER"
    CFG<2> = 0
    CFG<3> = "TRIM"
    CFG<4> = 3
+   CFG<5> = "ON"
+   CFG<6> = "ON"
 
    NL = DCOUNT(TEXT, @AM)
    FOR I = 1 TO NL
@@ -37,6 +41,8 @@
                CASE KEY = "max.line.length"     ; CFG<2> = VAL + 0
                CASE KEY = "trailing.whitespace" ; CFG<3> = OCONV(VAL, "MCU")
                CASE KEY = "indent.width"        ; CFG<4> = VAL + 0
+               CASE KEY = "operator.spacing"    ; CFG<5> = OCONV(VAL, "MCU")
+               CASE KEY = "indentation"         ; CFG<6> = OCONV(VAL, "MCU")
             END CASE
          END
       END

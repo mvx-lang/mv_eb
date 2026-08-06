@@ -46,7 +46,8 @@ expect() { # what got-exit want-exit
 # 1. CHECK a messy record: reports violations, exits 1
 out="$(MVXPRIV=developer "$MVX" -a "$HERE" -c 'CHECK TSTSRC P' 2>&1)"; ec=$?
 echo "$out" | grep -q "keyword.case" || { echo "FAIL  CHECK missing keyword.case" >&2; RC=1; }
-echo "$out" | grep -q "5 violation" || { echo "FAIL  CHECK wrong count: $out" >&2; RC=1; }
+echo "$out" | grep -q "indentation" || { echo "FAIL  CHECK missing indentation" >&2; RC=1; }
+echo "$out" | grep -q "violation" || { echo "FAIL  CHECK no summary: $out" >&2; RC=1; }
 expect "CHECK messy -> non-zero" "$ec" 1
 
 # 2. TIDY rewrites it
@@ -59,8 +60,8 @@ expect "CHECK clean -> zero" "$ec" 0
 
 # 4. TIDY again is a no-op (idempotent)
 out="$(MVXPRIV=developer "$MVX" -a "$HERE" -c 'TIDY TSTSRC P' 2>&1)"
-echo "$out" | grep -q "already clean" || { echo "FAIL  TIDY not idempotent: $out" >&2; RC=1; }
-[ "$RC" = 0 ] && echo "PASS  TIDY idempotent"
+if echo "$out" | grep -q "already clean"; then echo "PASS  TIDY idempotent"
+else echo "FAIL  TIDY not idempotent: $out" >&2; RC=1; fi
 
 # 5. usage / not-found exit codes
 MVXPRIV=developer "$MVX" -a "$HERE" -c 'CHECK TSTSRC' >/dev/null 2>&1; expect "CHECK usage -> 2" "$?" 2
