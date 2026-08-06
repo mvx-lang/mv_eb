@@ -9,8 +9,9 @@
 *   CHECK filename record
 *
 * The rule engine and lexer are portable BASIC; only this driver's file I/O is
-* platform BASIC.  The standard is EBSTDCFG's built-in default for now (it
-* matches the shipped CS record); loading an account's own CS is the next step.
+* platform BASIC.  The standard is the account's own `VOC` control record `%CS%`
+* (a legible `key = value` record that travels with the code in git); absent, it
+* falls back to EBSTDCFG's built-in default.
    S = SENTENCE()
    FN = FIELD(S, " ", 2)
    ID = FIELD(S, " ", 3)
@@ -27,7 +28,11 @@
       STOP 2
    END
 
-   CALL EBSTDCFG("", CFG)
+   CSTEXT = ""
+   OPEN "VOC" TO SF THEN
+      READ CSTEXT FROM SF, "%CS%" ELSE CSTEXT = ""
+   END
+   CALL EBSTDCFG(CSTEXT, CFG)          ;* account standard, else built-in default
 
    NL = DCOUNT(BUF, @AM)
    ST = 0                                 ;* EBLEX /* */ state

@@ -10,7 +10,8 @@
 *   TIDY filename record
 *
 * Same split as CHECK: the rules are portable BASIC, only this driver's file I/O
-* is platform BASIC.  Uses EBSTDCFG's built-in default standard for now.
+* is platform BASIC.  Reads the account's own `VOC` control record `%CS%` for the
+* standard, falling back to EBSTDCFG's built-in default when absent.
    S = SENTENCE()
    FN = FIELD(S, " ", 2)
    ID = FIELD(S, " ", 3)
@@ -27,7 +28,11 @@
       STOP 2
    END
 
-   CALL EBSTDCFG("", CFG)
+   CSTEXT = ""
+   OPEN "VOC" TO SF THEN
+      READ CSTEXT FROM SF, "%CS%" ELSE CSTEXT = ""
+   END
+   CALL EBSTDCFG(CSTEXT, CFG)          ;* account standard, else built-in default
 
    NL = DCOUNT(BUF, @AM)
    ST = 0                                 ;* EBLEX /* */ state
